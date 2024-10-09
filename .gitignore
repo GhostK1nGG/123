@@ -1,1 +1,3 @@
 temp/*
+!temp/bin/
+temp/TSV.txt
