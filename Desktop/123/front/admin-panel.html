@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Админ-панель — Классификация чёткости кадров</title>
+<style>
+  :root{
+    --bg:#0f1320; --panel:#171b2a; --panel-2:#101423;
+    --text:#e8edf7; --muted:#a7b0c7; --line:#2a2f43;
+    --accent:#5b8cff; --good:#16c784; --bad:#ff6b6b; --warn:#f5b14b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:linear-gradient(180deg,#0c1020 0%,#0b0f1b 100%);
+    color:var(--text);
+    font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  }
+  .app{min-height:100vh; display:grid; grid-template-rows:auto 1fr}
+  header{
+    display:flex; align-items:center; gap:12px; padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    background:rgba(0,0,0,.25); backdrop-filter:saturate(140%) blur(6px);
+    position:sticky; top:0; z-index:10;
+  }
+  header .logo{font-weight:700}
+  header .tag{padding:2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted)}
+  header .spacer{flex:1}
+  header .role{color:var(--muted)}
+  .layout{
+    display:grid;
+    grid-template-columns: 260px 1fr;
+    gap:16px; padding:16px;
+    max-width:1400px; margin:0 auto; width:100%;
+    align-items:start;
+    --container-left: calc((100vw - 1400px)/2 + 16px);
+  }
+  .sidebar-placeholder{width:260px; height:1px}
+  aside{
+    position:fixed; top:72px; left:max(16px, var(--container-left)); width:260px; z-index:5;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px;
+    max-height:calc(100vh - 96px); overflow:auto;
+  }
+  .nav a{
+    display:flex; align-items:center; gap:8px;
+    padding:10px 12px; margin:4px 0; border-radius:10px; text-decoration:none;
+    color:var(--text); border:1px solid transparent; background:transparent; cursor:pointer
+  }
+  .nav a.active, .nav a:hover{
+    background:linear-gradient(180deg,#19203a,#141a2f); border-color:var(--line);
+  }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px}
+  .grid{display:grid; gap:16px}
+  .grid.kpi{grid-template-columns:repeat(2,1fr)}
+  .kpi{background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:12px}
+  .kpi .h{color:var(--muted); font-size:12px}
+  .kpi .v{font-size:22px; font-weight:700}
+  .kpi.good .v{color:var(--good)} .kpi.bad .v{color:var(--bad)} .kpi.warn .v{color:var(--warn)}
+  h2{font-size:16px; margin:0 0 10px}
+  .row{display:flex; gap:8px; flex-wrap:wrap}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:8px 12px; border:1px solid var(--line);
+    background:linear-gradient(180deg,#19203a,#141a2f);
+    color:var(--text); border-radius:10px; cursor:pointer; text-decoration:none
+  }
+  .btn.primary{background:linear-gradient(180deg,#2b4cff,#1e38c7); border-color:#2b4cff}
+  .btn.bad{background:linear-gradient(180deg,#7e2d2d,#5c2222); border-color:#7e2d2d}
+  .input, select{
+    padding:8px 10px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--text)
+  }
+  table{width:100%; border-collapse:collapse}
+  th,td{padding:10px 8px; text-align:left; border-bottom:1px dashed var(--line); color:#dce3f7}
+  th{color:var(--muted); font-weight:600}
+  tr:hover td{background:rgba(91,140,255,.06); cursor:pointer}
+  .tag{padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line)}
+  .tag.good{background:rgba(22,199,132,.12); color:var(--good)}
+  .tag.bad{ background:rgba(255,107,107,.12); color:var(--bad)}
+  .tag.warn{background:rgba(245,177,75,.12); color:var(--warn)}
+  .muted{color:var(--muted); font-size:12px}
+  .content{display:grid; gap:16px}
+  .hidden{display:none}
+  @media (max-width:1100px){
+    .layout{grid-template-columns:1fr}
+    .sidebar-placeholder{display:none}
+    aside{position:static; width:auto; left:auto; top:auto; max-height:none}
+    .grid.kpi{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" style="cursor:pointer" onclick="goto('dash')">Чёткость</div>
+    <span class="tag">Admin</span>
+    <div class="spacer"></div>
+    <div class="role">Роль: <strong>Администратор</strong></div>
+  </header>
+
+  <div class="layout">
+    <div class="sidebar-placeholder" aria-hidden="true"></div>
+    <aside>
+      <nav class="nav">
+        <a data-page="dash" class="active">📊 Дашборд</a>
+        <a data-page="users">👥 Пользователи</a>
+        <a data-page="models">🧠 Модели</a>
+        <a data-page="logs">📝 Логи</a>
+      </nav>
+    </aside>
+
+    <div class="content">
+      <!-- ДАШБОРД -->
+      <section id="dash" class="page">
+        <div class="grid kpi">
+          <div class="kpi">
+            <div class="h">Активная модель</div>
+            <div class="v" id="kModel">blurCNN v1.3</div>
+          </div>
+          <div class="kpi good">
+            <div class="h">Готово за сегодня</div>
+            <div class="v" id="kDone">18.4k</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ПОЛЬЗОВАТЕЛИ -->
+      <section id="users" class="page hidden">
+        <div class="card">
+          <h2>Пользователи</h2>
+          <div class="row" style="margin-bottom:10px">
+            <input class="input" id="uLogin" placeholder="Логин">
+            <select class="input" id="uRole">
+              <option>Пользователь</option>
+              <option>Администратор</option>
+            </select>
+            <button class="btn primary" id="btnAddUser">Создать</button>
+          </div>
+          <table id="tblUsers">
+            <thead>
+              <tr>
+                <th>Логин</th>
+                <th>Роль</th>
+                <th>Статус</th>
+                <th>Последний вход</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- МОДЕЛИ -->
+      <section id="models" class="page hidden">
+        <div class="card">
+          <h2>Модели</h2>
+          <div class="row" style="margin-bottom:10px">
+            <input type="file" id="mdlFile" class="input" accept=".onnx,.pt,.engine">
+            <button class="btn" id="btnUpload">Загрузить</button>
+            <span class="muted">Порог по умолчанию:</span>
+            <input type="number" id="mdlThr" class="input" value="0.50" step="0.01" min="0" max="1" style="width:90px">
+          </div>
+          <table id="tblModels">
+            <thead>
+              <tr>
+                <th>Имя</th>
+                <th>Версия</th>
+                <th>Статус</th>
+                <th>Дата</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ЛОГИ -->
+      <section id="logs" class="page hidden">
+        <div class="card">
+          <h2>Логи</h2>
+          <div class="row" style="margin-bottom:10px">
+            <select id="logLevel" class="input">
+              <option value="all">Все уровни</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+            <button class="btn" id="btnLogFilter">Фильтр</button>
+          </div>
+          <table id="tblLogs">
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Уровень</th>
+                <th>Источник</th>
+                <th>Сообщение</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  // навигация
+  const navLinks = Array.from(document.querySelectorAll('aside .nav a'));
+  function goto(id){
+    navLinks.forEach(a=>a.classList.toggle('active', a.dataset.page === id));
+    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('hidden', p.id!==id));
+    location.hash = id;
+  }
+  navLinks.forEach(a=>a.addEventListener('click', ()=>goto(a.dataset.page)));
+  window.addEventListener('hashchange', ()=>goto(location.hash.slice(1) || 'dash'));
+  goto(location.hash.slice(1) || 'dash');
+
+  // демо-данные
+  const users = [
+    {login:'admin', role:'Администратор', status:'активен', last:'сегодня 10:21'},
+    {login:'ivan',  role:'Пользователь',  status:'активен', last:'вчера 19:04'}
+  ];
+  const models = [
+    {name:'blurCNN', ver:'1.3', status:'активна',   date:'2025-10-30'},
+    {name:'blurCNN', ver:'1.2', status:'черновик', date:'2025-09-20'}
+  ];
+  const logs = [
+    {t:'10:50:01', lvl:'info',  src:'model',    msg:'Активирована blurCNN v1.3'},
+    {t:'10:41:12', lvl:'warn',  src:'queue',    msg:'Очередь > 2 задач'},
+    {t:'10:39:02', lvl:'error', src:'inference',msg:'Повторная попытка после тайм-аута'}
+  ];
+
+  function renderUsers(){
+    const tb = document.querySelector('#tblUsers tbody');
+    tb.innerHTML = '';
+    users.forEach(u=>{
+      const tr = document.createElement('tr');
+      tr.onclick = ()=>openUser(u.login);
+      tr.innerHTML = `
+        <td>${u.login}</td>
+        <td>${u.role}</td>
+        <td><span class="tag ${u.status==='активен'?'good':'bad'}">${u.status}</span></td>
+        <td>${u.last || '—'}</td>
+        <td class="row">
+          <button class="btn" onclick="event.stopPropagation(); toggleUser('${u.login}')">
+            ${u.status==='активен'?'Блокировать':'Разблокировать'}
+          </button>
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  function renderModels(){
+    const tb = document.querySelector('#tblModels tbody');
+    tb.innerHTML = '';
+    models.forEach((m,i)=>{
+      const tr = document.createElement('tr');
+      tr.onclick = ()=>activateModel(i);
+      tr.innerHTML = `
+        <td>${m.name}</td>
+        <td>${m.ver}</td>
+        <td><span class="tag ${m.status==='активна'?'good':'warn'}">${m.status}</span></td>
+        <td>${m.date}</td>
+        <td class="row">
+          <button class="btn" onclick="event.stopPropagation(); activateModel(${i})">
+            Сделать активной
+          </button>
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  function renderLogs(filter='all'){
+    const tb = document.querySelector('#tblLogs tbody');
+    tb.innerHTML = '';
+    logs
+      .filter(l=>filter==='all' || l.lvl===filter)
+      .forEach(l=>{
+        const cls = l.lvl==='error' ? 'bad' : (l.lvl==='warn' ? 'warn' : '');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${l.t}</td>
+          <td><span class="tag ${cls}">${l.lvl}</span></td>
+          <td>${l.src}</td>
+          <td>${l.msg}</td>`;
+        tb.appendChild(tr);
+      });
+  }
+
+  function toggleUser(login){
+    const u = users.find(x=>x.login===login);
+    if(!u) return;
+    u.status = u.status==='активен' ? 'заблокирован' : 'активен';
+    renderUsers();
+    addLog('info','users',`Пользователь ${login} => ${u.status}`);
+  }
+
+  document.getElementById('btnAddUser').onclick = ()=>{
+    const login = document.getElementById('uLogin').value.trim();
+    const role  = document.getElementById('uRole').value;
+    if(!login) return;
+    users.push({login, role, status:'активен', last:'—'});
+    renderUsers();
+    addLog('info','users',`Создан ${login} (${role})`);
+    document.getElementById('uLogin').value = '';
+  };
+
+  function activateModel(idx){
+    models.forEach((m,i)=>m.status = i===idx ? 'активна' : 'черновик');
+    document.getElementById('kModel').textContent = `${models[idx].name} v${models[idx].ver}`;
+    renderModels();
+    addLog('info','model',`Активирована ${models[idx].name} v${models[idx].ver}`);
+  }
+
+  document.getElementById('btnUpload').onclick = ()=>{
+    const f = document.getElementById('mdlFile');
+    if(!f.files.length) return;
+    const name = f.files[0].name.replace(/\.(onnx|pt|engine)$/,'') || 'model';
+    models.unshift({
+      name,
+      ver:'new',
+      status:'черновик',
+      date:new Date().toISOString().slice(0,10)
+    });
+    f.value = '';
+    renderModels();
+    addLog('info','model',`Загружена модель ${name}`);
+  };
+
+  function addLog(lvl,src,msg){
+    logs.unshift({
+      t:new Date().toTimeString().slice(0,8),
+      lvl, src, msg
+    });
+    renderLogs(document.getElementById('logLevel').value);
+  }
+
+  document.getElementById('btnLogFilter').onclick = ()=>{
+    renderLogs(document.getElementById('logLevel').value);
+  };
+
+  function openUser(login){
+    alert('Профиль пользователя: ' + login);
+  }
+
+  // инициализация
+  renderUsers();
+  renderModels();
+  renderLogs('all');
+</script>
+</body>
+</html>

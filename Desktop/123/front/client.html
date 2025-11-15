@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Чёткость — клиент</title>
+<style>
+  :root{
+    --bg:#0f1320; --panel:#171b2a; --panel-2:#101423;
+    --text:#e8edf7; --muted:#a7b0c7; --line:#2a2f43;
+    --accent:#5b8cff; --good:#16c784; --bad:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:linear-gradient(180deg,#0c1020 0%,#0b0f1b 100%);
+    color:var(--text);
+    font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  }
+  .auth-wrap{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at top, #172040 0%, #0c1020 55%, #0b0f1b 100%);
+    z-index:999; padding:20px;
+  }
+  .auth-card{
+    width: min(880px, 100%);
+    background:linear-gradient(160deg,rgba(23,27,42,.9) 0%, rgba(14,18,30,.7) 60%);
+    border:1px solid rgba(90,120,170,.4);
+    border-radius:18px; display:grid; grid-template-columns:1.1fr .9fr; gap:16px;
+    box-shadow:0 24px 45px rgba(0,0,0,.3);
+    overflow:hidden;
+  }
+  .auth-left{
+    padding:20px 20px 16px 20px; border-right:1px solid rgba(255,255,255,.03);
+  }
+  .auth-right{
+    padding:20px;
+    background:radial-gradient(circle at 70% -10%, rgba(91,140,255,.3), rgba(0,0,0,0) 55%), linear-gradient(180deg,#0d1117,#0d1018);
+  }
+  .auth-title{font-weight:700; font-size:19px; margin-bottom:10px}
+  .auth-tabs{display:flex; gap:10px; margin-bottom:14px}
+  .auth-tab{
+    padding:6px 12px; border-radius:999px; border:1px solid transparent;
+    cursor:pointer; color:var(--muted);
+  }
+  .auth-tab.active{border-color:var(--line); background:rgba(91,140,255,.12); color:var(--text)}
+  .auth-form{display:grid; gap:10px}
+  .auth-form label{display:block; font-size:12px; color:var(--muted)}
+  .auth-input{
+    width:100%; padding:9px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.03);
+    background:rgba(0,0,0,.12); color:var(--text);
+  }
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:8px 12px; border:1px solid var(--line);
+    background:linear-gradient(180deg,#19203a,#141a2f);
+    color:var(--text); border-radius:10px; cursor:pointer; text-decoration:none
+  }
+  .btn.primary{background:linear-gradient(180deg,#2b4cff,#1e38c7); border-color:#2b4cff}
+  .muted{color:var(--muted); font-size:12px}
+  .auth-error{background:rgba(255,107,107,.12); border:1px solid rgba(255,107,107,.4); border-radius:10px; padding:6px 10px; font-size:12px; display:none}
+  .auth-list{list-style:none; padding-left:0; margin-top:12px; display:grid; gap:8px}
+  .auth-list li{display:flex; gap:6px; align-items:flex-start; font-size:12.5px; color:#dfe7ff}
+  .auth-spot{
+    height:100%; border-radius:14px; border:1px solid rgba(255,255,255,.03);
+    backdrop-filter:blur(5px);
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .small-card{background:rgba(14,18,30,.2); border:1px solid rgba(255,255,255,.03); border-radius:10px; padding:10px}
+  .forgot-link{
+    background:none; border:none; color:#9db6ff; font-size:12px; text-decoration:underline; cursor:pointer; padding:0; justify-self:flex-start;
+  }
+  /* модалка "забыли пароль" */
+  .modal-back{
+    position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:1000;
+  }
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; width:min(360px, 96vw);
+  }
+  .modal h3{margin-top:0}
+  .modal-close{float:right; cursor:pointer; color:var(--muted)}
+  .modal .muted{margin-bottom:8px}
+  /* основное приложение */
+  .app{min-height:100vh; display:grid; grid-template-rows:auto 1fr}
+  header{
+    display:flex; align-items:center; gap:12px; padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    background:rgba(0,0,0,.25); backdrop-filter:saturate(140%) blur(6px);
+    position:sticky; top:0; z-index:10;
+  }
+  header .logo{font-weight:700; cursor:pointer}
+  header .tag{padding:2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted)}
+  header .spacer{flex:1}
+  header .role{color:var(--muted)}
+  .layout{
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap:16px; padding:16px;
+    max-width:1400px; margin:0 auto; width:100%;
+    align-items:start;
+    --container-left: calc((100vw - 1400px)/2 + 16px);
+  }
+  .sidebar-placeholder{width:300px; height:1px}
+  aside{
+    position: fixed;
+    top: 72px;
+    left: max(16px, var(--container-left));
+    width: 300px;
+    z-index: 5;
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
+    max-height: calc(100vh - 96px);
+    overflow:auto;
+  }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px}
+  .card + .card{margin-top:16px}
+  h2{font-size:15px; margin:0 0 10px}
+  label{display:block; margin-bottom:8px; color:var(--muted); font-size:13px}
+  input[type="text"],input[type="number"],input[type="file"],select{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--text)
+  }
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .progress{height:10px; border-radius:999px; background:#1b2135; border:1px solid var(--line); overflow:hidden}
+  .progress>i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#7aa2ff)}
+  .main{display:grid; grid-template-rows:auto auto 1fr; gap:16px}
+  .panes{display:grid; grid-template-columns:1.1fr .9fr; gap:16px}
+  .preview{display:grid; grid-template-rows:auto 1fr auto; gap:12px; min-height:360px}
+  .canvas{
+    border-radius:12px; border:1px solid var(--line);
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(91,140,255,.15), transparent 60%),
+      linear-gradient(180deg,#0f1424,#0d1222);
+    display:grid; place-items:center; position:relative; overflow:hidden
+  }
+  .toolbar{display:flex; gap:10px; flex-wrap:wrap}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .kpi{background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:10px}
+  .kpi .v{font-size:18px; font-weight:700}
+  .kpi.good .v{color:var(--good)} .kpi.bad .v{color:var(--bad)}
+  table{width:100%; border-collapse:collapse}
+  th,td{padding:10px 8px; text-align:left; border-bottom:1px dashed var(--line); color:#dce3f7}
+  th{color:var(--muted); font-weight:600}
+  tr:hover td{background:rgba(91,140,255,.06)}
+  .label{padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line)}
+  .label.good{background:rgba(22,199,132,.1); color:var(--good); border-color:rgba(22,199,132,.25)}
+  .label.bad{ background:rgba(255,107,107,.1); color:var(--bad); border-color:rgba(255,107,107,.25)}
+  @media (max-width:1100px){
+    .auth-card{grid-template-columns:1fr}
+    .layout{grid-template-columns:1fr}
+    .sidebar-placeholder{display:none}
+    aside{position:static; width:auto; left:auto; top:auto; max-height:none; box-shadow:none}
+    .panes{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="auth-wrap" id="authWrap">
+  <div class="auth-card">
+    <div class="auth-left">
+      <div class="auth-title">Чёткость: вход</div>
+      <div class="auth-tabs">
+        <div class="auth-tab active" data-auth-tab="login">Войти</div>
+        <div class="auth-tab" data-auth-tab="reg">Регистрация</div>
+      </div>
+      <div id="authError" class="auth-error"></div>
+      <!-- форма логина -->
+      <form id="formLogin" class="auth-form">
+        <div>
+          <label>Логин</label>
+          <input class="auth-input" id="loginLogin" autocomplete="username" required>
+        </div>
+        <div>
+          <label>Пароль</label>
+          <input type="password" class="auth-input" id="loginPass" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn primary">Войти</button>
+        <button type="button" class="forgot-link" id="btnForgot">Забыли пароль?</button>
+        <div class="muted">Демо-аккаунт: <code style="color:#fff">user / 1234</code></div>
+      </form>
+      <!-- форма регистрации -->
+      <form id="formReg" class="auth-form" style="display:none">
+        <div>
+          <label>Логин</label>
+          <input class="auth-input" id="regLogin" required>
+        </div>
+        <div>
+          <label>Пароль</label>
+          <input type="password" class="auth-input" id="regPass" required>
+        </div>
+        <div>
+          <label>Подтверждение пароля</label>
+          <input type="password" class="auth-input" id="regPass2" required>
+        </div>
+        <button type="submit" class="btn primary">Зарегистрироваться</button>
+        <div class="muted">Данные сохраняются в браузере (localStorage).</div>
+      </form>
+    </div>
+    <div class="auth-right">
+      <div class="auth-spot">
+        <div class="small-card">
+          <strong>Наш кейс:</strong> классификация кадров по чёткости/нечёткости.
+        </div>
+        <ul class="auth-list">
+          <li>✅ Загрузите видео или набор кадров</li>
+          <li>✅ Система разобьёт на чёткие / размытые</li>
+          <li>✅ Можно экспортировать таблицу</li>
+        </ul>
+        <div class="small-card">
+          <div class="muted">Подсказка</div>
+          <div style="font-size:12.5px">Если забыли пароль — воспользуйтесь «Забыли пароль?» прямо тут ✨</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка "забыли пароль" -->
+<div class="modal-back" id="forgotModal" onclick="if(event.target===this) closeForgot()">
+  <div class="modal">
+    <span class="modal-close" onclick="closeForgot()">✕</span>
+    <h3>Восстановление пароля</h3>
+    <p class="muted">Укажите логин, который вы регистрировали. Мы заменим пароль прямо в браузере.</p>
+    <div class="muted" id="forgotMsg" style="display:none"></div>
+    <label>Логин
+      <input class="auth-input" id="forgotLogin">
+    </label>
+    <label>Новый пароль
+      <input type="password" class="auth-input" id="forgotPass">
+    </label>
+    <button class="btn primary" onclick="restorePass()">Сохранить</button>
+  </div>
+</div>
+
+<div class="app" id="app" style="visibility:hidden">
+  <header>
+    <div class="logo" onclick="logout()">Чёткость</div>
+    <span class="tag">Клиент</span>
+    <div class="spacer"></div>
+    <div class="role">Роль: <strong id="userName">Пользователь</strong></div>
+    <button class="btn" onclick="logout()">Выйти</button>
+  </header>
+
+  <div class="layout">
+    <div class="sidebar-placeholder" aria-hidden="true"></div>
+    <aside>
+      <div class="card">
+        <h2>Входной источник</h2>
+        <label>Видео/папка кадров
+          <input type="file" id="file" accept="video/*,image/*" multiple />
+        </label>
+        <label>Путь/URL (необязательно)
+          <input type="text" id="path" placeholder="http://..." />
+        </label>
+        <div class="row" style="margin:6px 0 10px">
+          <button class="btn primary" id="btnRun">Запустить</button>
+          <button class="btn" id="btnStop" disabled>Стоп</button>
+          <button class="btn" id="btnClear">Сброс</button>
+        </div>
+        <div class="progress" aria-label="Прогресс"><i id="bar"></i></div>
+        <div class="muted" id="status">Ожидание запуска…</div>
+      </div>
+
+      <div class="card">
+        <h2>Параметры анализа</h2>
+        <label>Порог чёткости
+          <input type="number" id="th" value="0.50" step="0.01" min="0" max="1">
+        </label>
+        <div class="muted">Кадр считается чётким, если score ≥ порог.</div>
+      </div>
+
+      <div class="card">
+        <h2>Экспорт</h2>
+        <div class="row">
+          <button class="btn" id="btnCSV">CSV</button>
+          <button class="btn" id="btnJSON">JSON</button>
+        </div>
+        <div class="muted">Экспортирует таблицу кадров и сводку.</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="panes">
+        <div class="card preview">
+          <h2>Предпросмотр</h2>
+          <div class="canvas" id="canvas"><div class="muted">Здесь будет кадр видео</div></div>
+          <div class="toolbar">
+            <button class="btn" id="btnPause">⏯ Пауза/Пуск</button>
+            <span class="muted" id="frameInfo">Кадр: — | Время: — мс</span>
+          </div>
+        </div>
+
+        <div class="card" style="height:max-content;">
+          <h2>Сводка проекта</h2>
+          <div class="stats">
+            <div class="kpi good"><div class="muted">Чёткие</div><div class="v" id="kSharp">0%</div></div>
+            <div class="kpi bad"><div class="muted">Размытые</div><div class="v" id="kBlur">0%</div></div>
+            <div class="kpi"><div class="muted">Обработано</div><div class="v" id="kCount">0</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Таблица кадров</h2>
+        <table id="tbl">
+          <thead><tr><th>#</th><th>Время, мс</th><th>Score</th><th>Метка</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- AUTH ---
+  const authWrap = document.getElementById('authWrap');
+  const app = document.getElementById('app');
+  const userNameEl = document.getElementById('userName');
+  const authTabs = document.querySelectorAll('[data-auth-tab]');
+  const formLogin = document.getElementById('formLogin');
+  const formReg = document.getElementById('formReg');
+  const authError = document.getElementById('authError');
+  const forgotModal = document.getElementById('forgotModal');
+  const forgotMsg = document.getElementById('forgotMsg');
+  const btnForgot = document.getElementById('btnForgot');
+
+  function loadUsers(){
+    try{ return JSON.parse(localStorage.getItem('clarity_users')||'[]'); }catch(e){ return []; }
+  }
+  function saveUsers(list){
+    localStorage.setItem('clarity_users', JSON.stringify(list));
+  }
+  function setCurrentUser(login){
+    localStorage.setItem('clarity_current', login);
+  }
+  function getCurrentUser(){
+    return localStorage.getItem('clarity_current');
+  }
+  function showAuthError(msg){
+    authError.textContent=msg; authError.style.display='block';
+  }
+  function clearAuthError(){
+    authError.textContent=''; authError.style.display='none';
+  }
+  // переключение вкладок
+  authTabs.forEach(t=>t.addEventListener('click', ()=>{
+    authTabs.forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const id=t.dataset.authTab;
+    if(id==='login'){ formLogin.style.display='grid'; formReg.style.display='none'; }
+    else{ formLogin.style.display='none'; formReg.style.display='grid'; }
+    clearAuthError();
+  }));
+
+  // регистрация
+  formReg.addEventListener('submit', e=>{
+    e.preventDefault();
+    clearAuthError();
+    const login=document.getElementById('regLogin').value.trim();
+    const pass=document.getElementById('regPass').value;
+    const pass2=document.getElementById('regPass2').value;
+    if(!login || !pass){ return showAuthError('Заполните логин и пароль'); }
+    if(pass!==pass2){ return showAuthError('Пароли не совпадают'); }
+    const list=loadUsers();
+    if(list.some(u=>u.login===login)){ return showAuthError('Такой пользователь уже есть'); }
+    list.push({login, pass});
+    saveUsers(list);
+    setCurrentUser(login);
+    enterApp(login);
+  });
+
+  // логин
+  formLogin.addEventListener('submit', e=>{
+    e.preventDefault();
+    clearAuthError();
+    const login=document.getElementById('loginLogin').value.trim();
+    const pass=document.getElementById('loginPass').value;
+    const list=loadUsers();
+    if(login==='user' && pass==='1234'){
+      setCurrentUser(login); enterApp(login); return;
+    }
+    const found=list.find(u=>u.login===login && u.pass===pass);
+    if(!found){ return showAuthError('Неверный логин или пароль'); }
+    setCurrentUser(login);
+    enterApp(login);
+  });
+
+  function enterApp(login){
+    authWrap.style.display='none';
+    app.style.visibility='visible';
+    userNameEl.textContent=login;
+  }
+  function logout(){
+    localStorage.removeItem('clarity_current');
+    app.style.visibility='hidden';
+    authWrap.style.display='flex';
+  }
+  // авто-вход
+  (function(){
+    const cur=getCurrentUser();
+    if(cur){ enterApp(cur); }
+  })();
+
+  // forgot password
+  btnForgot.addEventListener('click', ()=>{
+    forgotModal.style.display='flex';
+    document.getElementById('forgotLogin').value = document.getElementById('loginLogin').value.trim();
+    document.getElementById('forgotPass').value = '';
+    forgotMsg.style.display='none';
+  });
+  function closeForgot(){
+    forgotModal.style.display='none';
+  }
+  function restorePass(){
+    const login = document.getElementById('forgotLogin').value.trim();
+    const pass = document.getElementById('forgotPass').value;
+    if(!login || !pass){
+      forgotMsg.textContent='Укажите логин и новый пароль.';
+      forgotMsg.style.display='block';
+      forgotMsg.style.color='#ffb3b3';
+      return;
+    }
+    const list = loadUsers();
+    const idx = list.findIndex(u=>u.login===login);
+    if(idx===-1){
+      forgotMsg.textContent='Пользователь не найден. Если вы используете демо user/1234 — его нельзя менять.';
+      forgotMsg.style.display='block';
+      forgotMsg.style.color='#ffb3b3';
+      return;
+    }
+    list[idx].pass = pass;
+    saveUsers(list);
+    forgotMsg.textContent='Пароль изменён. Теперь можете войти.';
+    forgotMsg.style.display='block';
+    forgotMsg.style.color='#9ff3b7';
+  }
+  window.closeForgot = closeForgot;
+  window.restorePass = restorePass;
+
+  // --- APP ---
+  const bar = document.getElementById('bar');
+  const status = document.getElementById('status');
+  const tblBody = document.querySelector('#tbl tbody');
+  const btnRun = document.getElementById('btnRun');
+  const btnStop = document.getElementById('btnStop');
+  const btnPause = document.getElementById('btnPause');
+  const th = document.getElementById('th');
+  const kSharp = document.getElementById('kSharp');
+  const kBlur = document.getElementById('kBlur');
+  const kCount = document.getElementById('kCount');
+  const frameInfo = document.getElementById('frameInfo');
+
+  let running=false, paused=false, i=0, timer=null, sharp=0, blur=0, totalPlanned=200;
+
+  function start(){
+    if(running) return;
+    running = true; paused=false; i=0; sharp=0; blur=0; tblBody.innerHTML='';
+    updateKPIs(); setProgress(0);
+    status.textContent = 'Идёт анализ…';
+    btnRun.disabled = true; btnStop.disabled=false;
+    tick();
+  }
+  function stop(){
+    running=false; paused=false; clearTimeout(timer);
+    btnRun.disabled=false; btnStop.disabled=true;
+    status.textContent='Остановлено';
+  }
+  function togglePause(){
+    if(!running) return;
+    paused = !paused;
+    status.textContent = paused ? 'Пауза' : 'Идёт анализ…';
+    if(!paused) tick();
+  }
+  function setProgress(pct){ bar.style.width = Math.max(0, Math.min(100, pct)) + '%'; }
+
+  function tick(){
+    if(!running || paused) return;
+    const score = Math.random();
+    const t = i*40;
+    const label = score >= parseFloat(th.value) ? 'Чёткий' : 'Размытый';
+    if(label==='Чёткий') sharp++; else blur++;
+    appendRow(i+1, t, score, label);
+    updateKPIs();
+    setProgress((i/totalPlanned)*100);
+    frameInfo.textContent = `Кадр: ${i+1} | Время: ${t} мс`;
+    i++;
+    if(i<=totalPlanned){ timer=setTimeout(tick, 20); }
+    else { finish(); }
+  }
+
+  function appendRow(idx, time, score, label){
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${idx}</td><td>${time}</td><td>${score.toFixed(3)}</td>
+      <td><span class="label ${label==='Чёткий'?'good':'bad'}">${label}</span></td>`;
+    tblBody.appendChild(tr);
+  }
+
+  function updateKPIs(){
+    const total = sharp+blur;
+    kCount.textContent = total;
+    kSharp.textContent = total ? Math.round(sharp*100/total)+'%' : '0%';
+    kBlur.textContent  = total ? Math.round(blur*100/total)+'%'  : '0%';
+  }
+
+  function finish(){
+    running=false; btnRun.disabled=false; btnStop.disabled=true;
+    setProgress(100); status.textContent = `Готово: обработано ${sharp+blur} кадров`;
+  }
+
+  // Экспорт
+  function exportCSV(){
+    let csv='index,time_ms,score,label\n';
+    [...tblBody.querySelectorAll('tr')].forEach(tr=>{
+      const tds = tr.querySelectorAll('td');
+      csv += `${tds[0].innerText},${tds[1].innerText},${tds[2].innerText},${tds[3].innerText.trim()}\n`;
+    });
+    download('results.csv', csv);
+  }
+  function exportJSON(){
+    const rows=[...tblBody.querySelectorAll('tr')].map(tr=>{
+      const tds=tr.querySelectorAll('td');
+      return {index:+tds[0].innerText,time_ms:+tds[1].innerText,score:+tds[2].innerText,label:tds[3].innerText.trim()};
+    });
+    const data = { threshold:+th.value, totals:{processed:rows.length, sharp, blur}, rows };
+    download('results.json', JSON.stringify(data,null,2));
+  }
+  function download(name, data){
+    const blob = new Blob([data], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // Привязки
+  btnRun.addEventListener('click', start);
+  btnStop.addEventListener('click', stop);
+  if(btnPause) btnPause.addEventListener('click', togglePause);
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    document.getElementById('file').value=''; document.getElementById('path').value='';
+    tblBody.innerHTML=''; sharp=blur=0; updateKPIs(); setProgress(0);
+    status.textContent='Ожидание запуска…'; frameInfo.textContent='Кадр: — | Время: — мс';
+  });
+  document.getElementById('btnCSV').addEventListener('click', exportCSV);
+  document.getElementById('btnJSON').addEventListener('click', exportJSON);
+</script>
+</body>
+</html>
